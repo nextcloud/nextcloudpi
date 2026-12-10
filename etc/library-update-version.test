@@ -1,0 +1,24 @@
+#!/bin/bash
+export NCPCFG="$(dirname "$0")/ncp.cfg"
+
+# shellcheck source=./library.sh
+. "$(dirname "$0")/library.sh"
+set -e
+
+curl() {
+  case "$*" in
+    *'&page=1') echo '[{"tag_name":"v35.0.0RC2"},{"tag_name":"v31.0.14"}]' ;;
+    *'&page=2') echo '[{"tag_name":"v30.0.17"},{"tag_name":"v30.0.16"}]' ;;
+    *) return 22 ;;
+  esac
+}
+
+[[ "$(determine_nc_update_version 30.0.17 35.0.0)" == 31.0.14 ]]
+[[ "$(determine_nc_update_version 30.0.16 35.0.0)" == 30.0.17 ]]
+[[ "$(determine_nc_update_version 30.0.17 35.0.0 31.0.12)" == 31.0.12 ]]
+
+curl() { return 22; }
+if determine_nc_update_version 30.0.17 35.0.0 >/dev/null 2>&1; then
+  echo "Expected an error when GitHub is unavailable" >&2
+  exit 1
+fi
