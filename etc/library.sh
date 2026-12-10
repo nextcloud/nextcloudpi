@@ -557,8 +557,19 @@ function determine_nc_update_version() {
     fi
   fi
 
-  versions="$(curl -q -L -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" https://api.github.com/repos/nextcloud/server/releases?per_page=100 | jq -r '.[].tag_name' | grep -v -e 'rc.$' -e 'beta.$' | sort -V)"
-  next_version="$(grep "v${current_maj}." <<<"${versions}" | tail -n 1 | tr -d 'v')"
+  local page=1 releases response
+  versions=""
+  while :; do
+    response="$(curl -q -fLsS -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/nextcloud/server/releases?per_page=100&page=$page")" || { echo "Could not retrieve Nextcloud releases from GitHub." >&2; return 1; }
+    releases="$(jq -er 'if type == "array" then .[].tag_name else error("Invalid releases response") end' <<< "$response")" || { echo "Could not find Nextcloud $current_maj releases in the GitHub response." >&2; return 1; }
+    versions+=$'\n'"$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$releases" || true)"
+    if grep -qE "^v${current_maj}\.[0-9]+\.[0-9]+$" <<< "$releases"; then
+      break
+    fi
+    page=$((page + 1))
+  done
+  versions="$(sort -V <<< "$versions")"
+  next_version="$(grep -E "^v${current_maj}\." <<<"${versions}" | tail -n 1 | tr -d 'v')"
   next_version_maj="${next_version%%.*}"
   next_version_min="${next_version#*.}"
   next_version_min="${next_version_min%%.*}"
@@ -573,7 +584,7 @@ function determine_nc_update_version() {
       return 0
     fi
 
-    next_version="$(grep "$v$((current_maj + 1))." <<< "${versions}" | tail -n 1 | tr -d 'v')"
+    next_version="$(grep -E "^v$((current_maj + 1))\." <<< "${versions}" | tail -n 1 | tr -d 'v')"
   fi
 
   [[ -z "${next_version}" ]] || echo -n "${next_version}"
