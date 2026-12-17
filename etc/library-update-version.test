@@ -22,3 +22,21 @@ if determine_nc_update_version 30.0.17 35.0.0 >/dev/null 2>&1; then
   echo "Expected an error when GitHub is unavailable" >&2
   exit 1
 fi
+
+curl() { echo '[]'; }
+if determine_nc_update_version 30.0.17 35.0.0 >/dev/null 2>&1; then
+  echo "Expected an error at the end of the release list" >&2
+  exit 1
+fi
+
+curl() {
+  if [[ "$*" == *'&page=21' ]]; then
+    echo '[{"tag_name":"v30.0.18"}]'
+  else
+    echo '[{"tag_name":"v31.0.14"}]'
+  fi
+}
+if determine_nc_update_version 30.0.17 35.0.0 >/dev/null 2>&1; then
+  echo "Expected the search to stop before page 21" >&2
+  exit 1
+fi

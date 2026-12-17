@@ -557,17 +557,21 @@ function determine_nc_update_version() {
     fi
   fi
 
-  local page=1 releases response
+  local page releases response
+  local -r max_pages=20
   versions=""
-  while :; do
-    response="$(curl -q -fLsS -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/nextcloud/server/releases?per_page=100&page=$page")" || { echo "Could not retrieve Nextcloud releases from GitHub." >&2; return 1; }
+  for ((page = 1; page <= max_pages; page++)); do
+    response="$(curl -q -fLsS --max-time 30 -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/nextcloud/server/releases?per_page=100&page=$page")" || { echo "Could not retrieve Nextcloud releases from GitHub." >&2; return 1; }
     releases="$(jq -er 'if type == "array" then .[].tag_name else error("Invalid releases response") end' <<< "$response")" || { echo "Could not find Nextcloud $current_maj releases in the GitHub response." >&2; return 1; }
     versions+=$'\n'"$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$releases" || true)"
     if grep -qE "^v${current_maj}\.[0-9]+\.[0-9]+$" <<< "$releases"; then
       break
     fi
-    page=$((page + 1))
   done
+  if ((page > max_pages)); then
+    echo "Could not find Nextcloud $current_maj in the first $max_pages pages of GitHub releases." >&2
+    return 1
+  fi
   versions="$(sort -V <<< "$versions")"
   next_version="$(grep -E "^v${current_maj}\." <<<"${versions}" | tail -n 1 | tr -d 'v')"
   next_version_maj="${next_version%%.*}"
